@@ -15,8 +15,9 @@ from . import config
 
 class GestureStabilizer:
     def __init__(self, stable_frames=config.STABLE_FRAMES, cooldown=config.COOLDOWN_S,
-                 repeat_interval=config.REPEAT_INTERVAL_S, clock=time.monotonic):
+                 repeat_interval=config.REPEAT_INTERVAL_S, clock=time.monotonic, per_gesture=None):
         self.stable_frames = stable_frames
+        self.per_gesture = dict(config.STABLE_FRAMES_BY_GESTURE if per_gesture is None else per_gesture)
         self.cooldown = cooldown
         self.repeat_interval = repeat_interval
         self.clock = clock
@@ -29,12 +30,16 @@ class GestureStabilizer:
         """Oublie le geste en cours (ex. passage en veille)."""
         self._candidate, self._count, self._fired_label = config.NONE, 0, None
 
+    def needed(self, label: str) -> int:
+        """Nombre d'images stables exigé pour ce geste."""
+        return max(self.stable_frames, self.per_gesture.get(label, self.stable_frames))
+
     @property
     def progress(self) -> float:
         """Avancement de la validation (0 -> 1), utile pour l'affichage."""
         if self._candidate == config.NONE:
             return 0.0
-        return min(1.0, self._count / self.stable_frames)
+        return min(1.0, self._count / self.needed(self._candidate))
 
     def update(self, label: str) -> str | None:
         """Reçoit le geste prédit pour l'image courante.
@@ -47,7 +52,7 @@ class GestureStabilizer:
             return None
 
         self._count += 1
-        if label == config.NONE or self._count < self.stable_frames:
+        if label == config.NONE or self._count < self.needed(label):
             return None
 
         if self._fired_label == label:

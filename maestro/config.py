@@ -59,6 +59,15 @@ MIN_TRACKING_CONF = 0.5
 # Stabilisation temporelle
 STABLE_FRAMES = 8           # nb d'images consécutives pour valider un geste (~0,3 s à 25 fps)
 COOLDOWN_S = 1.0            # délai minimal entre deux commandes
+# Gestes qui demandent plus d'images stables. Le poing est une position « de passage »
+# (la main se ferme entre deux gestes) : il était validé par erreur lors du test en direct.
+STABLE_FRAMES_BY_GESTURE = {"fist": 14}
+
+# Correction de l'image en faible lumière (avant la détection de la main)
+LOW_LIGHT_MODE = "auto"     # auto (seulement si l'image est sombre) | on (toujours) | off
+LOW_LIGHT_THRESHOLD = 90    # luminosité moyenne (0-255) en dessous de laquelle on corrige
+LOW_LIGHT_TARGET = 120      # luminosité moyenne visée par la correction gamma
+CLAHE_CLIP = 2.0            # force de l'égalisation locale du contraste (CLAHE)
 REPEAT_INTERVAL_S = 0.6     # répétition pour les gestes de volume maintenus
 MIN_CONFIDENCE = 0.6        # confiance minimale (classifieur ML)
 

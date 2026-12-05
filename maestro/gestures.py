@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import config
-from .features import direction, finger_states, normalized_vector
+from .features import direction, finger_states, normalized_vector, thumb_vs_fist
 
 
 @dataclass
@@ -30,13 +30,14 @@ class RuleClassifier:
         if th and ix and md and rg and pk:
             return Prediction("palm", 1.0, s)
 
-        # Pouce levé / baissé : seul le pouce est tendu, orienté verticalement
-        if th and not ix and others_folded:
-            d = direction(lm, 2, 4)  # MCP -> bout du pouce
-            if d[1] < -0.6:
-                return Prediction("thumbs_up", 1.0, s)
-            if d[1] > 0.6:
-                return Prediction("thumbs_down", 1.0, s)
+        # Pouce levé / baissé : les 4 doigts repliés et le bout du pouce DÉPASSE nettement
+        # au-dessus (ou au-dessous) du poing. On ne demande plus que le pouce soit parfaitement
+        # droit : vu de face, il est souvent un peu plié ou raccourci par la perspective
+        # (c'est ce qui faisait échouer l'ancienne règle lors du test en direct).
+        if not ix and others_folded:
+            thumb = thumb_vs_fist(lm)
+            if thumb is not None:
+                return Prediction(thumb, 1.0, s)
 
         # Deux doigts (V) : index + majeur tendus, annulaire et auriculaire pliés
         if ix and md and not rg and not pk:

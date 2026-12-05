@@ -56,6 +56,22 @@ def thumb_extended(lm: np.ndarray) -> bool:
     return bool(straight and away)
 
 
+def thumb_vs_fist(lm: np.ndarray, margin: float = 0.25) -> str | None:
+    """Pour une main dont les 4 doigts sont repliés : « thumbs_up » si le bout du pouce
+    dépasse au-dessus du poing, « thumbs_down » s'il dépasse au-dessous, sinon None.
+    La marge est une fraction de la taille de la main (invariant à la distance)."""
+    p = _xy(lm)
+    fist = p[5:21]                       # articulations et bouts des 4 doigts
+    tip = p[4]
+    m = margin * hand_size(lm)
+    d = direction(lm, 2, 4)              # base du pouce -> bout
+    if tip[1] < fist[:, 1].min() - m and d[1] < -0.5:
+        return "thumbs_up"
+    if tip[1] > fist[:, 1].max() + m and d[1] > 0.5:
+        return "thumbs_down"
+    return None
+
+
 def finger_states(lm: np.ndarray) -> dict[str, bool]:
     states = {"thumb": thumb_extended(lm)}
     for name in FINGERS:
