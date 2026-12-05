@@ -89,6 +89,8 @@ Webcam (OpenCV)
 
 - **MediaPipe Hand Landmarker** (A1, A2) : un détecteur de paume suivi d'un réseau de régression qui donne 21 points 3D par main.
 - **YOLOv8** (B) : fine-tuning du modèle préentraîné COCO pour détecter chaque main **et** donner son geste en une seule passe (7 classes : `none`, `palm`, `thumbs_up`, `thumbs_down`, `two_fingers`, `index_left`, `fist`). En mode hybride, YOLO donne le geste et MediaPipe garde les points clés pour le pincement et les swipes.
+- **Correction faible lumière** (prétraitement d'image) : si l'image est sombre, correction gamma puis **CLAHE** (égalisation adaptative de l'histogramme) sur la luminance, avant la détection (`maestro/enhance.py`, option `--light`).
+- **Augmentation des données** (A2) : rotations ±15°, échelle ±10 % et bruit appliqués aux points clés pour multiplier les exemples d'entraînement (`maestro/augment.py`).
 - **Gestes dynamiques** : suivi de la trajectoire du centre de la paume (déplacement ≥ 20 % de l'image en moins de 0,45 s, direction dominante).
 
 ## 5. Choix techniques justifiés
@@ -106,6 +108,9 @@ Webcam (OpenCV)
 | Découpage train/test **par personne ou session** | évite qu'une même personne soit à la fois dans l'entraînement et le test (résultats trop optimistes sinon) |
 | F1 macro en métrique principale | les classes ne sont pas équilibrées (beaucoup de « aucun geste ») ; le F1 macro donne le même poids à chaque geste |
 | Fausses activations et latence mesurées | pour une interface, une commande déclenchée par erreur ou en retard est aussi grave qu'un geste mal reconnu |
+| Correction gamma + CLAHE en faible lumière | le premier test a montré 2× plus de fausses activations en éclairage faible ; CLAHE remonte le contraste local sans saturer les zones claires, sur la luminance seulement (couleurs inchangées) |
+| Augmentation sur les points clés, sans miroir | plus d'exemples sans nouvel enregistrement ; le miroir est exclu car il inverserait « index à gauche » |
+| Validation plus longue pour le poing | le poing est une position de passage entre deux gestes : il était validé par erreur |
 | Vosk hors ligne pour la voix | fonctionne sans Internet, avec une grammaire réduite (« Maestro », « stop »), donc rapide et fiable |
 
 ## 6. Datasets
@@ -158,6 +163,7 @@ Les résultats détaillés et leur analyse critique sont dans [`results/README.m
 | 6 | Approche B : préparation HaGRID, fine-tuning YOLOv8 sur Colab | `scripts/prepare_hagrid.py`, `scripts/train_yolo.py`, notebook | ✅ code prêt, entraînement à lancer |
 | 7 | Évaluation comparative hors ligne et en direct | `scripts/evaluate.py`, `scripts/evaluate_live.py` | ✅ code prêt, résultats à produire |
 | 8 | Analyse critique des résultats, améliorations | `results/README.md` | 🔄 premiers résultats (A1 en direct) |
+| 8b | Corrections après le test en direct : règle du pouce, poing plus long à valider, correction faible lumière (gamma + CLAHE), augmentation des données | `maestro/enhance.py`, `maestro/augment.py` | ✅ code prêt, à mesurer |
 | 9 | Intégration de vraie musique (Spotify, pochettes) et démonstration | lecteurs `media` et `spotify` | ✅ |
 | 10 | Rapport final et présentation | `docs/` | ⏳ |
 
@@ -201,10 +207,12 @@ python main.py                  # puis dire « Maestro » (ou touche M) ; H = ai
 
 ```bash
 python scripts/collect_data.py --lighting normal      # 1. collecte (refaire avec faible, fort, contre-jour)
+#    puis notebooks/exploratory_analysis.ipynb : équilibre des classes, main moyenne, PCA
 python scripts/train_classifier.py                    # 2. approche A2 + comparaison avec les règles
 #    3. approche B : notebooks/train_yolo_colab.ipynb sur Google Colab, puis copier maestro_yolo.pt dans models/
 python scripts/evaluate.py                            # 4. comparaison A1 / A2 / B sur nos images
 python scripts/evaluate.py --source yolo              #    ... et sur les scènes réelles HaGRID
+python scripts/evaluate.py --enhance both             #    ... avec / sans correction faible lumière
 python scripts/evaluate_live.py --classifier rules --lighting normal   # 5. évaluation en direct
 python -m pytest tests                                # tests automatiques
 ```

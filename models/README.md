@@ -18,6 +18,7 @@ Les fichiers de modèles ne sont pas publiés sur GitHub (taille). Ils sont tél
   - Random Forest : 200 arbres ;
   - SVM : noyau RBF, C = 10, données standardisées ;
   - MLP : couches 128-64, données standardisées.
+- **Augmentation** (`--augment 3`, par défaut) : 3 variantes par exemple d'entraînement (rotation ±15°, échelle ±10 %, bruit). Chaque modèle est entraîné **sans et avec** augmentation pour mesurer le gain. Le jeu de test n'est jamais augmenté.
 - **Sorties :** le meilleur modèle selon le F1 macro, et le rapport `reports/ml_comparison.md`.
 
 **B : YOLOv8n** (`scripts/train_yolo.py`)

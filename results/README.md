@@ -100,7 +100,36 @@ Ces résultats **justifient expérimentalement** les deux autres approches du pr
 
 ---
 
+## Corrections apportées après E1
+
+Chaque point faible mesuré en E1 a reçu une correction dans le code. Il reste à **mesurer** leur effet avec le même protocole, pour vérifier qu'elles améliorent vraiment les résultats.
+
+| Problème mesuré en E1 | Correction | Fichier | Comment mesurer l'effet |
+|---|---|---|---|
+| Pouce levé / baissé jamais validé (0/4) | Nouvelle règle : le bout du pouce doit **dépasser du poing** vers le haut ou le bas ; le pouce n'a plus besoin d'être parfaitement droit | `maestro/features.py` (`thumb_vs_fist`) | refaire E1 : taux de réussite des gestes du pouce |
+| Poing validé par erreur pendant les changements de geste (3 essais sur 6) | Le poing demande 14 images stables au lieu de 8 (`STABLE_FRAMES_BY_GESTURE`) | `maestro/config.py`, `maestro/stabilizer.py` | refaire E1 : « mauvais gestes validés » |
+| 26 fausses activations / min en éclairage faible | Correction automatique de l'image sombre : gamma + CLAHE sur la luminance | `maestro/enhance.py` | `evaluate_live.py --lighting faible --light auto` vs `--light off` ; `evaluate.py --enhance both` |
+| Peu de données pour A2 | Augmentation : rotations, échelle, bruit sur les points clés ; chaque modèle est entraîné **avec et sans** | `maestro/augment.py`, `scripts/train_classifier.py --augment 3` | colonnes « + augmentation » de `reports/ml_comparison.md` |
+
+---
+
 ## Expériences à venir
+
+### E1 bis : effet des corrections (règles A1 améliorées)
+
+```bash
+python scripts/evaluate_live.py --classifier rules --lighting normal --rounds 3
+python scripts/evaluate_live.py --classifier rules --lighting faible --rounds 3 --light off
+python scripts/evaluate_live.py --classifier rules --lighting faible --rounds 3 --light auto
+```
+
+| Version | Éclairage | Réussite | Pouce (réussite) | Mauvais gestes validés | Fausses activations / min |
+|---|---|---|---|---|---|
+| A1 initiale (E1) | normal | 67 % | 0/2 | 4 | 12,0 |
+| A1 initiale (E1) | faible | 67 % | 0/2 | 0 | 26,0 |
+| A1 corrigée | normal | | | | |
+| A1 corrigée, sans correction lumière | faible | | | | |
+| A1 corrigée, avec correction lumière | faible | | | | |
 
 ### E2, E3 : A1 vs A2 (classifieur sur points clés)
 

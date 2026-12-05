@@ -670,3 +670,51 @@ def test_local_player_uses_real_artwork_only_for_named_files(tmp_path, monkeypat
 def test_clean_title_for_search():
     from maestro.artwork import _clean
     assert _clean("Blinding Lights (feat. X) - Remastered 2011") == "Blinding Lights"
+
+
+# --- Améliorations après le test en direct ------------------------------------------
+
+def test_bent_thumb_still_recognized():
+    """Pouce un peu plié (cas réel face caméra) : l'ancienne règle échouait."""
+    rules = RuleClassifier()
+    for pose, expected in (("thumbs_up", "thumbs_up"), ("thumbs_down", "thumbs_down")):
+        lm = make_hand(**POSES[pose])
+        bend = np.array([[0.8, -0.6], [0.6, 0.8]])
+        lm[4, :2] = lm[3, :2] + (lm[3, :2] - lm[2, :2]) @ bend.T * 0.8
+        assert rules.predict(lm).label == expected
+    assert rules.predict(make_hand(**POSES["fist"])).label == config.FIST
+
+
+def test_fist_needs_more_stable_frames():
+    from maestro.stabilizer import GestureStabilizer
+    st = GestureStabilizer(stable_frames=8, per_gesture={"fist": 14}, clock=lambda: 100.0)
+    fired = [st.update("fist") for _ in range(13)]
+    assert not any(fired)
+    assert st.update("fist") == "fist"
+    st2 = GestureStabilizer(stable_frames=8, per_gesture={"fist": 14}, clock=lambda: 100.0)
+    assert [st2.update("palm") for _ in range(8)][-1] == "palm"
+
+
+def test_low_light_correction_only_when_dark():
+    from maestro.enhance import LightCorrector, brightness
+    dark = (np.random.default_rng(0).random((120, 160, 3)) * 50).astype(np.uint8)
+    lc = LightCorrector(mode="auto", threshold=90)
+    out = lc.apply(dark)
+    assert lc.active and brightness(out) > brightness(dark) + 40 and out.shape == dark.shape
+    bright = np.full((120, 160, 3), 160, np.uint8)
+    assert lc.apply(bright) is bright and not lc.active
+    assert LightCorrector(mode="off").apply(dark) is dark
+
+
+def test_augmentation_keeps_labels_and_wrist():
+    from maestro.augment import augment_vectors
+    X = np.stack([normalized_vector(make_hand(**POSES[k])) for k in POSES])
+    y = np.array(list(POSES))
+    Xa, ya = augment_vectors(X, y, copies=3)
+    assert Xa.shape == (4 * len(X), 63) and list(ya[:len(y)]) == list(y) and list(ya[-len(y):]) == list(y)
+    assert np.allclose(Xa.reshape(-1, 21, 3)[:, 0, :], 0)
+    assert not np.allclose(Xa[len(X):2 * len(X)], X)
+    rules = RuleClassifier()                     # une variante reste le même geste
+    from maestro.evaluation import landmarks_from_vector
+    same = np.mean([rules.predict(landmarks_from_vector(v)).label == lab for v, lab in zip(Xa, ya)])
+    assert same > 0.8

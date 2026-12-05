@@ -65,6 +65,13 @@ Pour enregistrer, il faut maintenir une touche du clavier pendant qu'on fait le 
 - **Images :** `data/images/<classe>/<session>_<éclairage>_<n>.jpg`, une image sur 4. Elles servent à l'évaluation et à YOLO.
 - **Objectif :** au moins 200 exemples par geste et par éclairage, avec les deux mains, à plusieurs distances, et plusieurs personnes si possible.
 
+**Vérifier les données** avant l'entraînement : `notebooks/exploratory_analysis.ipynb`.
+- nombre d'exemples par geste et par éclairage ;
+- une image par geste, avec sa boîte ;
+- la « main moyenne » de chaque geste ;
+- projection PCA ;
+- accuracy des règles par geste et par éclairage.
+
 ## 3. Organisation locale
 
 ```
