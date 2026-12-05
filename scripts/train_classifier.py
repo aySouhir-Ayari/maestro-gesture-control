@@ -44,6 +44,9 @@ def main():
     parser.add_argument("--csv", default=str(config.DATASET_CSV))
     parser.add_argument("--test-lighting", default=None,
                         help="éclairage réservé au test (mesure la robustesse à un éclairage jamais vu)")
+    parser.add_argument("--augment", type=int, default=3,
+                        help="variantes créées par exemple d'entraînement (0 = sans) ; chaque modèle est "
+                             "entraîné sans ET avec augmentation pour mesurer le gain")
     args = parser.parse_args()
 
     df = pd.read_csv(args.csv)
@@ -76,7 +79,8 @@ def main():
         print(f"\n=== {name} === accuracy {m['accuracy']:.3f} | F1 macro {m['f1']:.3f} | "
               f"{row['median_ms']:.3f} ms/échantillon")
         print(m["report"])
-        save_confusion(reports / f"confusion_{name.split()[0].lower()}.png", list(y_te), preds, labels,
+        tag = name.split()[0].lower() + ("_aug" if "augmentation" in name else "")
+        save_confusion(reports / f"confusion_{tag}.png", list(y_te), preds, labels,
                        f"{name} - F1 {m['f1']:.2f}")
         return m
 
@@ -85,8 +89,12 @@ def main():
     preds, times = predict_timed(lambda v: rules.predict(landmarks_from_vector(v)).label, X_te)
     evaluate("Regles geometriques", preds, times)
 
-    for name, make in MODELS.items():
-        model = make().fit(X_tr, y_tr)
+    from maestro.augment import augment_vectors
+    X_aug, y_aug = augment_vectors(X_tr, y_tr, copies=args.augment)
+    variants = [("", X_tr, y_tr)] + ([(" + augmentation", X_aug, y_aug)] if args.augment > 0 else [])
+    runs = [(name + suffix, make, Xa, ya) for name, make in MODELS.items() for suffix, Xa, ya in variants]
+    for name, make, Xa, ya in runs:
+        model = make().fit(Xa, ya)
         preds, times = predict_timed(lambda v: str(model.predict(v.reshape(1, -1))[0]), X_te)
         m = evaluate(name, preds, times)
         if m["f1"] > best[1]:
@@ -103,6 +111,7 @@ def main():
     md = (f"# Classifieur sur les points clés : comparaison\n\n"
           f"- Données : {len(df)} échantillons ({len(tr)} entraînement, {len(te)} test)\n"
           f"- Découpage : {split}\n"
+          f"- Augmentation : {args.augment} variante(s) par exemple d'entraînement (rotation ±15°, échelle ±10 %, bruit)\n"
           f"- Meilleur modèle sauvegardé : **{best[0]}** (F1 {best[1]:.3f})\n\n"
           + markdown_table(rows, cols)
           + "\n\nLatence = temps de classification seul (hors détection MediaPipe).\n")
