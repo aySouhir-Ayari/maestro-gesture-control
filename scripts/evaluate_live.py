@@ -69,9 +69,13 @@ def main():
     parser.add_argument("--lighting", default="normal", help="étiquette de la condition (normal, faible...)")
     parser.add_argument("--rounds", type=int, default=1, help="nombre de passages par geste")
     parser.add_argument("--camera", type=int, default=config.CAMERA_INDEX)
+    parser.add_argument("--light", choices=["auto", "on", "off"], default="off",
+                        help="correction faible lumière (off par défaut pour mesurer sans, auto pour mesurer avec)")
     args = parser.parse_args()
 
     classifier = make_classifier(args.classifier)
+    from maestro.enhance import LightCorrector
+    light = LightCorrector(mode=args.light)
     tracker, cap, window = HandTracker(), open_camera(args.camera), Window("Maestro - evaluation")
     stab = GestureStabilizer()
     steps = build_protocol(args.rounds)
@@ -92,6 +96,7 @@ def main():
         elapsed = now - step_t0
 
         t0 = time.perf_counter()
+        frame = light.apply(frame)
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         if hasattr(classifier, "set_frame"):
             classifier.set_frame(rgb)
@@ -150,7 +155,7 @@ def main():
     fa_min = len(false_acts) / (REST_S / 60) if rest_done else None
     fps = 1000 / np.mean(frame_ms[5:] or frame_ms)
     summary = {
-        "date": time.strftime("%Y-%m-%d %H:%M"), "classifier": classifier.name, "lighting": args.lighting,
+        "date": time.strftime("%Y-%m-%d %H:%M"), "classifier": classifier.name + ("" if args.light == "off" else f" + lumière {args.light}"), "lighting": args.lighting,
         "trials": len(trials), "success_rate": f"{success:.3f}",
         "time_to_validate_s": f"{np.median(times):.2f}" if times else "",
         "wrong_validations": wrong, "false_activations_per_min": "" if fa_min is None else f"{fa_min:.1f}",
@@ -179,7 +184,7 @@ def main():
         took = "" if t["time_s"] is None else f"{t['time_s']:.2f}"
         err = config.GESTURE_NAMES_FR.get(t["wrong"], t["wrong"])
         lines.append(f"| {name} | {'oui' if t['ok'] else 'non'} | {took} | {err} |")
-    out_md = reports / f"live_{args.classifier}_{args.lighting}.md"
+    out_md = reports / f"live_{args.classifier}_{args.lighting}{'' if args.light == 'off' else '_' + args.light}.md"
     out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     print(f"\nRésultats ajoutés à {out_csv}")

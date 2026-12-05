@@ -455,6 +455,25 @@ def draw_status(frame, active: bool, voice_on: bool, banner: str | None = None):
         _text(frame, banner, (x0 + 25 * S, y0 + 33 * S), 0.9 * S, WHITE, 2 * S, FONT)
 
 
+def draw_light_badge(frame, brightness: float | None):
+    """Petit badge : l'image est éclaircie automatiquement (faible lumière)."""
+    S = scale_of(frame)
+    h, w = frame.shape[:2]
+    txt = "Lumiere faible : image corrigee"
+    x1 = int(w - 16 * S)
+    x0 = int(x1 - 300 * S)
+    y0 = int(top_h(frame) + 10 * S)
+    _glass(frame, x0, y0, x1, int(y0 + 30 * S), 0.75)
+    amber = (60, 200, 255)
+    cx, cy, r = int(x0 + 16 * S), int(y0 + 15 * S), max(2, int(4 * S))
+    cv2.circle(frame, (cx, cy), r, amber, -1, cv2.LINE_AA)          # petit soleil
+    for k in range(8):
+        a = k * np.pi / 4
+        cv2.line(frame, (int(cx + 1.8 * r * np.cos(a)), int(cy + 1.8 * r * np.sin(a))),
+                 (int(cx + 2.8 * r * np.cos(a)), int(cy + 2.8 * r * np.sin(a))), amber, 1, cv2.LINE_AA)
+    _text(frame, txt, (x0 + 32 * S, y0 + 21 * S), 0.45 * S, amber)
+
+
 def help_lines(player, left_handed: bool) -> list[tuple[str, str]]:
     """Liste (geste, effet) adaptée au lecteur et aux rôles des mains."""
     vol, trk = ("DROITE", "GAUCHE") if left_handed else ("GAUCHE", "DROITE")

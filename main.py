@@ -8,6 +8,7 @@ Options :
   --classifier rules|ml|yolo   règles géométriques (défaut), classifieur entraîné ou YOLOv8 (approche B)
   --player local|media|spotify  fichiers de music/ (défaut), Spotify gratuit (touches média)
                           ou API Spotify (Premium)
+  --light auto|on|off     correction de l'image en faible lumière (défaut : auto)
   --camera N              index de la webcam (défaut 0)
   --no-voice              sans activation vocale : la détection démarre tout de suite
   --voice-debug           affiche dans le terminal les phrases reconnues
@@ -29,7 +30,7 @@ from maestro.gestures import MLClassifier, RuleClassifier
 from maestro.hand_tracker import HandTracker
 from maestro.player import MusicPlayer
 from maestro.ui import (GREEN, Animator, Visualizer, draw_carousel, draw_hand, draw_hud,
-                        draw_help, draw_info_card, draw_scrub, draw_status, draw_trail, draw_volume_gauge)
+                        draw_help, draw_info_card, draw_light_badge, draw_scrub, draw_status, draw_trail, draw_volume_gauge)
 from maestro.voice import ACTIVATE, DEACTIVATE, ERROR, SPEAKING, VoiceListener
 
 
@@ -41,6 +42,8 @@ def main():
                         default=config.PLAYER if config.PLAYER in ("local", "media", "spotify") else "local",
                         help="local = fichiers de music/, media = Spotify gratuit (touches média), "
                              "spotify = API Spotify (Premium)")
+    parser.add_argument("--light", choices=["auto", "on", "off"], default=config.LOW_LIGHT_MODE,
+                        help="correction de l'image en faible lumière (défaut : auto)")
     parser.add_argument("--camera", type=int, default=config.CAMERA_INDEX)
     parser.add_argument("--no-voice", action="store_true", help="désactive l'activation vocale")
     parser.add_argument("--voice-debug", action="store_true")
@@ -73,6 +76,8 @@ def main():
 
     visualizer, animator = Visualizer(), Animator()
     window = Window()
+    from maestro.enhance import LightCorrector
+    light = LightCorrector(mode=args.light)
     banner, banner_t = None, 0.0
     shown_error = None
     show_help = False
@@ -87,6 +92,7 @@ def main():
                 break
             if config.MIRROR:
                 frame = cv2.flip(frame, 1)
+            frame = light.apply(frame)          # éclaircit l'image si la pièce est sombre
 
             # 0. Commandes vocales « Maestro » / « Maestro stop »
             if voice:
@@ -161,6 +167,8 @@ def main():
                 draw_scrub(frame, player.position, state.scrub_target, player.duration)
             animator.draw(frame)
             draw_status(frame, activation.active, voice is not None, activation.banner)
+            if light.active:
+                draw_light_badge(frame, light.last_brightness)
             if show_help:
                 draw_help(frame, player, args.left_handed or config.LEFT_HANDED)
 

@@ -1,5 +1,6 @@
 """Mode évaluation hors ligne : compare les approches sur les MÊMES images.
 
+    (--enhance both : chaque méthode est aussi évaluée avec la correction faible lumière)
     A1  MediaPipe + règles géométriques
     A2  MediaPipe + classifieur ML (si models/gesture_classifier.joblib existe)
     B   YOLOv8 entraîné sur HaGRID (si models/maestro_yolo.pt existe)
@@ -121,6 +122,8 @@ def main():
     parser.add_argument("--source", choices=["own", "yolo"], default="own")
     parser.add_argument("--methods", nargs="+", default=["rules", "ml", "yolo"])
     parser.add_argument("--limit", type=int, default=0, help="nombre max d'images (0 = toutes)")
+    parser.add_argument("--enhance", choices=["off", "on", "both"], default="off",
+                        help="correction faible lumière avant détection : off, on, ou both (comparer avec/sans)")
     args = parser.parse_args()
 
     samples = own_images() if args.source == "own" else yolo_val_images()
@@ -136,7 +139,16 @@ def main():
 
     reports = ROOT / "reports"
     rows = []
-    for name, run in build_methods(args.methods).items():
+    from maestro.enhance import LightCorrector
+    base = build_methods(args.methods)
+    methods = {}
+    for name, run in base.items():
+        if args.enhance in ("off", "both"):
+            methods[name] = run
+        if args.enhance in ("on", "both"):
+            corrector = LightCorrector(mode="auto")
+            methods[f"{name} + correction lumière"] = (lambda r, c: lambda rgb: r(c.apply_rgb(rgb)))(run, corrector)
+    for name, run in methods.items():
         run(images[0][0])                     # préchauffage (chargement du modèle)
         preds, detected, times = [], [], []
         for rgb, _, _ in images:
@@ -162,7 +174,7 @@ def main():
         rows.append(row)
         print(f"\n=== {name} ===  F1 {m['f1']:.3f} | {row['median_ms']:.1f} ms | ~{row['fps_equiv']:.0f} FPS")
         print(m["report"])
-        tag = name.split()[0].lower()
+        tag = name.split()[0].lower() + ("_lumiere" if "lumière" in name else "")
         save_confusion(reports / f"eval_{args.source}_{tag}.png", y_true, preds, labels, f"{name} - F1 {m['f1']:.2f}")
 
     cols = [("method", "Méthode", ""), ("accuracy", "Accuracy", "{:.3f}"), ("precision", "Précision", "{:.3f}"),
